@@ -2,31 +2,53 @@
 
 A [Debian](https://hub.docker.com/_/debian)-based image for building documents
 using [Pandoc](https://pandoc.org). This includes [GNU
-make](https://www.gnu.org/software/make/).
+Make](https://www.gnu.org/software/make/).
 
 The latest Docker image can be found on:
 
-- [Docker Hub](https://hub.docker.com/r/frankhjung/pandoc): `frankhjung/pandoc:latest`
-- [GitHub Container Registry](https://github.com/frankhjung/docker-pandoc/pkgs/container/pandoc): `ghcr.io/frankhjung/pandoc:latest`
+- [Docker Hub](https://hub.docker.com/r/frankhjung/pandoc):
+  `frankhjung/pandoc:latest`
+- [GitHub Container Registry](https://github.com/frankhjung/docker-pandoc/pkgs/container/pandoc):
+  `ghcr.io/frankhjung/pandoc:latest`
 
 ## Pandoc Versions
 
 To check available Pandoc versions, refer to the package list for the Debian
-release. For example, Trixie (13.3) uses the [Pandoc 3.1.11-1
-package](https://packages.debian.org/search?suite=trixie&searchon=names&keywords=pandoc).
+release. For example, Debian testing (Forky) uses the [Pandoc 3.11-1
+package](https://packages.debian.org/search?suite=testing&searchon=names&keywords=pandoc).
 
 ## Updating the Pandoc Version
 
-The Pandoc version is managed via a GitHub repository variable `PANDOC_VERSION`. This should match the Debian package version available in the stable repository.
+The Pandoc version is defined by `ARG PANDOC_VERSION` at the top of
+[Dockerfile](Dockerfile). Both the [Makefile](Makefile) and
+[.github/workflows/docker.yml](.github/workflows/docker.yml) read this value
+automatically.
 
 To update the version:
 
-1. Check the available Pandoc version in the [Debian package repository](https://packages.debian.org/search?suite=stable&searchon=names&keywords=pandoc)
-2. Go to the repository's Settings → Secrets and variables → Actions → Variables
-3. Update the `PANDOC_VERSION` variable to match the Debian package version (e.g., `3.1.11.1`)
-4. The next workflow run will automatically build and tag images with the new version
+1. Check the available Pandoc version in the [Debian package
+   repository](https://packages.debian.org/search?suite=testing&searchon=names&keywords=pandoc).
+2. Update `ARG PANDOC_VERSION` in [Dockerfile](Dockerfile) to match the Debian
+   package version (for example, `3.11`).
+3. Commit and push to `master` so the workflow builds and tags the updated
+   images.
 
-Note: The version label on the Docker image reflects the Debian package version, which is installed via `apt-get`.
+Note: The `version` label on the Docker image reflects `ARG PANDOC_VERSION`,
+while `apt-get` installs the `pandoc` package from `debian:testing-slim`.
+
+## Makefile Targets
+
+Use the [Makefile](Makefile) for local builds and diagnostics (`make` defaults
+to `version`):
+
+| Target        | Description                                          |
+| ------------- | ---------------------------------------------------- |
+| `help`        | Show available targets with coloured output          |
+| `build-image` | Build the Docker image (`pandoc:<version>`, `latest`) |
+| `images`      | List local images for this project                   |
+| `doctor`      | Show Docker context, builder, and project images     |
+| `test-image`  | Test image by running its default command            |
+| `version`     | Build the image and show the container Pandoc output |
 
 ## Using the Docker Image
 
@@ -42,8 +64,8 @@ docker run frankhjung/pandoc:latest
 Or use a specific version:
 
 ```bash
-docker pull frankhjung/pandoc:3.1.11.1
-docker run frankhjung/pandoc:3.1.11.1
+docker pull frankhjung/pandoc:3.11
+docker run frankhjung/pandoc:3.11
 ```
 
 ### GitHub Container Registry
@@ -58,8 +80,8 @@ docker run ghcr.io/frankhjung/pandoc:latest
 Or use a specific version:
 
 ```bash
-docker pull ghcr.io/frankhjung/pandoc:3.1.11.1
-docker run ghcr.io/frankhjung/pandoc:3.1.11.1
+docker pull ghcr.io/frankhjung/pandoc:3.11
+docker run ghcr.io/frankhjung/pandoc:3.11
 ```
 
 ## Login
@@ -78,16 +100,22 @@ echo [token] | docker login ghcr.io -u frankhjung --password-stdin
 
 ## Build
 
-Build the image locally:
+Build the image locally with Make:
 
 ```bash
-docker build --compress --rm --tag frankhjung/pandoc:latest .
+make build-image
 ```
 
-Build with a specific Pandoc version:
+Or build directly with Docker:
 
 ```bash
-docker build --build-arg PANDOC_VERSION=3.1.11.1 --compress --rm --tag frankhjung/pandoc:3.1.11.1 .
+docker build --tag frankhjung/pandoc:latest .
+```
+
+Build with a specific `PANDOC_VERSION` label:
+
+```bash
+docker build --build-arg PANDOC_VERSION=3.11 --tag frankhjung/pandoc:3.11 .
 ```
 
 ## Run
@@ -100,32 +128,32 @@ docker run frankhjung/pandoc:latest
 
 ### Tagging Images
 
-The GitHub Actions workflows automatically tag images with both the version number and `latest`:
+The GitHub Actions workflow automatically tags images with `latest`, the
+`PANDOC_VERSION` from [Dockerfile](Dockerfile), and the commit SHA:
 
-- `frankhjung/pandoc:3.1.11.1` (version-specific)
-- `frankhjung/pandoc:latest` (latest build)
-- `ghcr.io/frankhjung/pandoc:3.1.11.1` (version-specific)
-- `ghcr.io/frankhjung/pandoc:latest` (latest build)
+- `frankhjung/pandoc:latest`
+- `frankhjung/pandoc:3.11`
+- `frankhjung/pandoc:<commit-sha>`
+- `ghcr.io/frankhjung/pandoc:latest`
+- `ghcr.io/frankhjung/pandoc:3.11`
+- `ghcr.io/frankhjung/pandoc:<commit-sha>`
 
 ### Manual Tagging
 
 Get the version from the run output to set the tag:
 
 ```bash
-export VERSION=3.1.11.1
-```
-
-```bash
+export VERSION=3.11
 docker tag frankhjung/pandoc:latest frankhjung/pandoc:${VERSION}
 ```
 
-Verify with:
+Verify the image labels with:
 
 ```bash
 docker image inspect --format='{{json .Config.Labels}}' frankhjung/pandoc:latest
 ```
 
-### Example
+### Example Output
 
 ```text
 $ docker run frankhjung/pandoc:latest
@@ -140,7 +168,7 @@ warranty, not even for merchantability or fitness for a particular purpose.
 
 ## Push
 
-Push image and all tags to Docker Hub:
+Push the image and all tags to Docker Hub:
 
 ```bash
 docker push -a frankhjung/pandoc
@@ -164,7 +192,7 @@ jobs:
       - name: Convert Markdown to PDF
         run: |
           docker run --rm -v $PWD:/opt/workspace \
-            ghcr.io/frankhjung/docker-pandoc:latest \
+            ghcr.io/frankhjung/pandoc:latest \
             pandoc README.md -o README.pdf
       - name: Upload PDF
         uses: actions/upload-artifact@v3
@@ -177,7 +205,7 @@ jobs:
 
 ```yaml
 build-docs:
-  image: ghcr.io/frankhjung/docker-pandoc:latest
+  image: ghcr.io/frankhjung/pandoc:latest
   script:
     - pandoc README.md -o README.pdf
   artifacts:
@@ -191,7 +219,7 @@ If you have a Makefile in your project:
 
 ```yaml
 build-docs:
-  image: ghcr.io/frankhjung/docker-pandoc:latest
+  image: ghcr.io/frankhjung/pandoc:latest
   script:
     - make docs
   artifacts:
@@ -201,19 +229,11 @@ build-docs:
 
 ## Pipeline Configuration
 
-The Docker Hub pipeline (`.github/workflows/docker.yml`) requires the following
-repository secrets:
+The combined Docker Hub and GHCR workflow (`.github/workflows/docker.yml`)
+requires the following repository secrets:
 
-- `DOCKERHUB_TOKEN`
-- `DOCKERHUB_USERNAME`
-
-The GHCR pipeline (`.github/workflows/ghcr.yml`) requires the following secret environment value:
-
-- `GH_PAT` - GitHub Personal Access Token with `write:packages` permission
-
-The GHCR pipeline (`.github/workflows/ghcr.yml`) requires the following
-repository secret:
-
+- `DOCKERHUB_TOKEN` - Docker Hub access token
+- `DOCKERHUB_USERNAME` - Docker Hub username
 - `GITHUB_TOKEN` - Automatically provided by GitHub Actions with
   `write:packages` permission
 

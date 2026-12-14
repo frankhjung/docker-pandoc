@@ -1,18 +1,27 @@
 #!/usr/bin/make
 
-.PHONY: build-image help version
+SHELL := bash
+.SHELLFLAGS := -euo pipefail -c
+.DELETE_ON_ERROR:
+MAKEFLAGS += --warn-undefined-variables
+
+.PHONY: build-image doctor help images test-image version
 
 .DEFAULT_GOAL := version
 
-PROJECT_NAME    := pandoc
+PROJECT_NAME   := pandoc
 PANDOC_VERSION := $(shell awk -F= '/^ARG PANDOC_VERSION=/{print $$2; exit}' Dockerfile)
 DOCKER         ?= docker
 
+BOLD  := \033[1m
+CYAN  := \033[36m
+RESET := \033[0m
+
 help: ## Show this help message
-	@echo Available targets:
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
-	  | awk 'BEGIN {FS = ":.*?## "}; \
-	         {printf "  %-20s %s\n", $$1, $$2}'
+	@printf '$(BOLD)Available targets:$(RESET)\n'
+	@awk 'BEGIN {FS = ":.*?## "} \
+	  /^[a-zA-Z_-]+:.*?## / {printf "  $(CYAN)%-20s$(RESET) %s\n", $$1, $$2}' \
+	  $(MAKEFILE_LIST)
 
 build-image: ## Build the Docker image
 	@$(DOCKER) buildx build --load \
@@ -36,6 +45,9 @@ doctor: ## Show Docker context, builder, and project images
 	@echo
 	@echo "== Project images =="
 	@$(DOCKER) image ls $(PROJECT_NAME)
+
+test-image: build-image ## Test image by running its default command
+	@$(DOCKER) run --rm $(PROJECT_NAME):latest
 
 version: build-image ## Show container version
 	@$(DOCKER) run --rm $(PROJECT_NAME):latest

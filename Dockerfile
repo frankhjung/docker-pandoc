@@ -1,13 +1,23 @@
-ARG PANDOC_VERSION=3.1.11.1
-FROM debian:stable-slim
+ARG PANDOC_VERSION=3.11
+FROM debian:testing-slim
+
 # Re-declare ARG after FROM to make it available in the build stage
 ARG PANDOC_VERSION
-LABEL maintainer=frankhjung@linux.com
-LABEL version="${PANDOC_VERSION}"
+
+LABEL org.opencontainers.image.authors="frankhjung@linux.com"
+LABEL org.opencontainers.image.version="${PANDOC_VERSION}"
 LABEL org.opencontainers.image.source="https://github.com/frankhjung/docker-pandoc"
-RUN export TERM=xterm \
- && apt-get --assume-yes --list-cleanup update \
- && apt-get --yes --no-install-recommends install make pandoc \
- && apt-get --yes --no-install-recommends install texlive-latex-base texlive-latex-recommended texlive-xetex lmodern texlive-fonts-recommended
+
+RUN DEBIAN_FRONTEND=noninteractive apt-get update \
+  && DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends \
+    lmodern \
+    make \
+    pandoc \
+    texlive-fonts-recommended \
+    texlive-latex-base \
+    texlive-latex-recommended \
+    texlive-xetex \
+  && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /opt/workspace
 CMD ["/usr/bin/pandoc", "--version"]
